@@ -4,8 +4,6 @@ layout: post
 title: Hands on the wheel
 ---
 
-(I'm still [looking for my next gig](/real-resume). You can get in touch by emailing job@ryanbigg.com.)
-
 As someone with _infinite spare time_, I feel qualified to share my opinion on AI by carving a post out of the raw marble of my keyboard with my _bare hands_.
 
 I wrote this on LinkedIn at the start of this month:

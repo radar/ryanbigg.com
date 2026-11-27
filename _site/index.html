@@ -40,16 +40,13 @@
     .say { padding:.8rem 1rem; }
   }
   kbd { font:inherit; border:1px solid var(--line); border-radius:.3rem; padding:0 .35rem; background:var(--card); }
-  .try button.hot { color:var(--hot); border-color:var(--hot); font-weight:600; box-shadow:0 0 0 0 rgba(34,197,94,.6), 0 0 14px rgba(34,197,94,.45); animation:pulse 2s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(34,197,94,0), 0 0 22px rgba(34,197,94,.7); } }
-  @media (prefers-reduced-motion: reduce) { .try button.hot { animation:none; } }
   .try { margin-top:1.5rem; display:flex; flex-wrap:wrap; gap:.5rem; }
   .try button { all:unset; cursor:pointer; font-size:.85rem; color:var(--muted); border:1px solid var(--line); border-radius:2rem; padding:.25rem .8rem; } .try button:hover { color:var(--hot); border-color:var(--hot); }
 </style></head><body>
 <div class="box">
   <h1><span><b>Ryan Bigg</b> · <span id="hello">what do you want to do?</span></span><svg class="duck" tabindex="0" role="button" viewBox="0 0 32 32" width="28" height="28" aria-label="Rubber duck: click to quack"><title>Quack</title><path d="M4 17c0-3 2-4.500 5-4.500 1 0 1.500-.300 1.500-1.500v-1c0-3.500 2.500-6 6-6s6 2.500 6 6c0 2-.800 3.300-2 4.200C25 15 28 16 28 20c0 4.500-4 8-10 8H11C6.500 28 4 24 4 17z" fill="#fbbf24"/><path d="M22.500 10.500h5c.800 0 1.200.800.700 1.400-.9 1-2.700 1.600-5.700 1.200z" fill="#f97316"/><circle cx="19" cy="9" r="1.200" fill="#1a1d1b"/><path d="M9 20c2.500 3 7 3 10 .500-2-.500-3.500-2-4-3.500-1.500 2-4 2.500-6 3z" fill="#f59e0b"/></svg></h1>
   <div class="field">
-    <input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="Hire me, read a post, read my books, watch a talk…">
+    <input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="Read a post, read my books, watch a talk…">
     <div class="say" id="say"></div>
     <ul id="res"></ul>
   </div>
@@ -154,52 +151,10 @@ function pop() {
 function duckClick() { if (++clicks >= popAt) pop(); else quack(); }
 duck.onclick = duckClick;
 duck.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); duckClick(); } };
-let confettiCanvas, confettiCtx, confettiBits = [], confettiLast = 0, confettiRunning = false;
-function confetti(x, y) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (!confettiCanvas) {
-    confettiCanvas = document.createElement('canvas');
-    confettiCanvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:99';
-    document.body.append(confettiCanvas);
-    confettiCtx = confettiCanvas.getContext('2d');
-  }
-  const dpr = devicePixelRatio || 1;
-  confettiCanvas.width = innerWidth * dpr; confettiCanvas.height = innerHeight * dpr;
-  confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const colors = ['#22c55e','#fbbf24','#ef4444','#38bdf8','#e879f9','#ffffff'];
-  for (let i = 0; i < 90; i++) {
-    const a = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 1.1, v = 350 + Math.random() * 550;
-    confettiBits.push({
-      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-      w: 6 + Math.random() * 5, h: 9 + Math.random() * 6,
-      rot: Math.random() * 6.28, vr: (Math.random() - .5) * 12,
-      flip: Math.random() * 6.28, vf: 4 + Math.random() * 6,
-      life: 0, max: 1.8 + Math.random() * 1.2, color: colors[i % colors.length]
-    });
-  }
-  if (!confettiRunning) { confettiRunning = true; confettiLast = performance.now(); requestAnimationFrame(confettiTick); }
-}
-function confettiTick(now) {
-  const dt = Math.min((now - confettiLast) / 1000, .05); confettiLast = now;
-  const ctx = confettiCtx; ctx.clearRect(0, 0, innerWidth, innerHeight);
-  const drag = Math.pow(.08, dt);
-  confettiBits = confettiBits.filter(c => (c.life += dt) < c.max && c.y < innerHeight + 40);
-  for (const c of confettiBits) {
-    c.vx *= drag; c.vy = c.vy * drag + 900 * dt;
-    if (c.vy > 140) c.vy = 140 + (c.vy - 140) * Math.pow(.01, dt);
-    c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt; c.flip += c.vf * dt;
-    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.scale(1, Math.cos(c.flip));
-    ctx.globalAlpha = Math.min(1, (c.max - c.life) / .5); ctx.fillStyle = c.color;
-    ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore();
-  }
-  if (confettiBits.length) requestAnimationFrame(confettiTick);
-  else { confettiRunning = false; ctx.clearRect(0, 0, innerWidth, innerHeight); }
-}
 SUGGESTIONS.forEach(s => {
-  const b = document.createElement('button'); const hire = s === "I'm hiring a developer";
-  b.textContent = hire ? '🎉 ' + s + ' ✨' : s;
-  if (hire) b.className = 'hot';
-  b.onclick = e => { q.value = s; update(); q.focus(); if (hire) { const r = b.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2); } };
+  const b = document.createElement('button');
+  b.textContent = s;
+  b.onclick = () => { q.value = s; update(); q.focus(); };
   document.getElementById('try').append(b);
 });
 function update() {

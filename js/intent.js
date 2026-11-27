@@ -5,10 +5,6 @@
 window.POSTS = [{% for post in site.posts %}{% assign ts = post.date | date: "%s" | plus: 0 %}{% if ts >= cutoff %}{t:{{ post.title | jsonify }},u:{{ post.url | jsonify }},d:{{ post.date | date: "%b %Y" | jsonify }}},{% endif %}{% endfor %}];
 
 window.INTENTS = [
-  { id: 'hire', label: 'Hire me / job enquiry',
-    kw: ['hire','hiring','job','role','position','work with','contract','freelance','recruit','recruiter','opportunity','vacancy','employ','available','cv','resume','résumé'],
-    reply: "Sounds like you're after someone for a role. Here's what I'm looking for, and my résumé.",
-    links: [['What I\'m looking for','/work'],['Résumé','/real-resume'],['Email me','mailto:me@ryanbigg.com']] },
   { id: 'contact', label: 'Get in touch',
     kw: ['contact','email','e-mail','reach','talk to','message','mastodon','linkedin','get in touch','say hi','hello','hi','hey','dm'],
     reply: "Easiest way is email. I'm also on Mastodon if you'd rather do that.",
@@ -102,7 +98,7 @@ window.guess = function (text) {
   };
 };
 
-const BASE_SUGGESTIONS = ["I'm hiring a developer", "Show me your open source work", "Where can I watch your talks?", "What do you think of AI coding?", "Do you know Elasticsearch?"];
+const BASE_SUGGESTIONS = ["Show me your open source work", "Where can I watch your talks?", "What do you think of AI coding?", "Do you know Elasticsearch?"];
 
 // Questions that land on posts from the last 5 years. A chip only shows if it still finds a post.
 const POST_SUGGESTIONS = [
