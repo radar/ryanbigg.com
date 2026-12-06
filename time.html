@@ -87,6 +87,31 @@ const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const validZone = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
 const prettyZone = tz => tz.split('/').pop().replace(/_/g, ' ');
+const sameZone = (a, b) => new Intl.DateTimeFormat('en', { timeZone: a }).resolvedOptions().timeZone === new Intl.DateTimeFormat('en', { timeZone: b }).resolvedOptions().timeZone;
+
+// "Melbourne", "new york", "new-york" or "America/New_York" all become an IANA
+// timezone name. Returns null if nothing matches.
+const REGIONS = ['Australia', 'America', 'Europe', 'Asia', 'Africa', 'Pacific', 'Atlantic', 'Indian', 'Antarctica',
+  'America/Argentina', 'America/Indiana', 'America/Kentucky', 'America/North_Dakota'];
+function resolveZone(name) {
+  name = (name || '').trim();
+  if (!name) return null;
+  if (name.includes('/') || /^(utc|gmt)$/i.test(name)) return validZone(name) ? name : null;
+  const city = name.replace(/[\s_-]+/g, '_').toLowerCase();
+  const listed = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).find(z => z.split('/').pop().toLowerCase() === city);
+  if (listed) return listed;
+  // The browser's list uses some older names (Asia/Calcutta), so also try newer ones (Asia/Kolkata) directly.
+  const titled = city.replace(/(^|_)([a-z])/g, (_, sep, c) => sep + c.toUpperCase());
+  return REGIONS.map(r => `${r}/${titled}`).find(validZone) || null;
+}
+
+// The shortest name that resolveZone turns back into the same timezone.
+function shortZone(tz) {
+  const city = tz.split('/').pop();
+  const back = resolveZone(city);
+  return back && sameZone(back, tz) ? city : tz;
+}
+const ZONE_ERROR = name => `I don't know the timezone "${name}". Try a city like Melbourne, London or New_York.`;
 
 // Offset (ms) of a timezone from UTC at a given instant.
 function zoneOffset(ms, tz) {
@@ -105,13 +130,26 @@ function wallToInstant(y, mo, d, h, mi, tz) {
   return new Date(t);
 }
 
-// Accepts ?t=2026-12-08T14:00 (or "2026-12-08 2:30pm") with &tz=Area/City.
+// Short links: ?hu04o is minutes since 1970 in base36, read as sent from
+// Melbourne; ?hu04o~Europe/London names a different sender's timezone.
+function parseShort(search) {
+  const m = decodeURIComponent(search.replace(/^\?/, '')).match(/^([0-9a-z]+)(?:~(.+))?$/i);
+  if (!m) return undefined;
+  const tz = resolveZone(m[2] || DEFAULT_ZONE);
+  if (!tz) return { error: ZONE_ERROR(m[2]) };
+  const when = new Date(parseInt(m[1], 36) * 60000);
+  if (isNaN(when)) return { error: "That link doesn't look right." };
+  return { when, tz };
+}
+
+// Longhand links (handy for typing by hand): ?t=2026-12-08T14:00 (or "2026-12-08 2:30pm") with &tz=Area/City.
 // An explicit offset or Z in t (e.g. 2026-12-08T14:00+11:00) wins over tz.
 function parse(params) {
   const raw = (params.get('t') || params.get('time') || '').trim();
-  const tz = (params.get('tz') || params.get('zone') || DEFAULT_ZONE).trim();
+  const zoneName = (params.get('tz') || params.get('zone') || DEFAULT_ZONE).trim();
+  const tz = resolveZone(zoneName);
   if (!raw) return null;
-  if (!validZone(tz)) return { error: `I don't know the timezone "${tz}". Try something like Australia/Melbourne or America/New_York.` };
+  if (!tz) return { error: ZONE_ERROR(zoneName) };
   const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ]+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
   if (!m) return { error: `I couldn't read the time "${raw}". Use a format like 2026-12-08T14:00.` };
   let [, y, mo, d, h = '0', mi = '0', ap, off] = m;
@@ -205,17 +243,17 @@ function builder() {
   const pad = n => String(n).padStart(2, '0');
 
   const update = () => {
-    const tz = $('inZone').value.trim();
-    $('inZone').style.borderColor = validZone(tz) ? '' : '#d9534f';
+    const tz = resolveZone($('inZone').value);
+    $('inZone').style.borderColor = tz ? '' : '#d9534f';
     $('heard').hidden = $('huh').hidden = true;
-    if (!validZone(tz)) { $('huh').hidden = false; $('huh').textContent = 'Pick a timezone like Australia/Melbourne.'; return; }
+    if (!tz) { $('huh').hidden = false; $('huh').textContent = 'Pick a timezone, like Melbourne or London.'; return; }
     const r = interpret($('said').value, tz);
     if (!r) return;
     if (r.error) { $('huh').hidden = false; $('huh').textContent = r.error; return; }
     const { y, mo, d, h, mi } = r.wall;
     const when = wallToInstant(y, mo, d, h, mi, tz);
     $('heardWhen').textContent = when.toLocaleString(undefined, { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-    $('out').value = `${location.origin}/time?t=${y}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}&tz=${encodeURIComponent(tz).replace(/%2F/g, '/')}`;
+    $('out').value = `${location.origin}/time?${(when.getTime() / 60000).toString(36)}${sameZone(tz, DEFAULT_ZONE) ? '' : '~' + shortZone(tz)}`;
     $('heard').hidden = false;
     if (r.ignored) { $('huh').hidden = false; $('huh').textContent = `I ignored “${r.ignored}”.`; }
   };
@@ -237,7 +275,7 @@ function builder() {
   };
 }
 
-const parsed = parse(new URLSearchParams(location.search));
+const parsed = parseShort(location.search) ?? parse(new URLSearchParams(location.search));
 if (!parsed) builder();
 else if (parsed.error) { $('oops').hidden = false; $('oopsMsg').textContent = parsed.error; }
 else show(parsed);
