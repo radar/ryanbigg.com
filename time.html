@@ -1,0 +1,244 @@
+---
+layout: null
+title: Time
+---
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Time · Ryan Bigg</title>
+<meta name="description" content="A time, shown in your own timezone.">
+<link rel="shortcut icon" href="/favicon.png" type="image/x-icon">
+<meta property="og:title" content="What time is that for you?">
+<meta property="og:site_name" content="Ryan Bigg">
+<meta property="og:url" content="https://ryanbigg.com/time">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://ryanbigg.com/images/og.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<style>
+  :root { --bg:#fafaf7; --fg:#1a1d1b; --muted:#7b8380; --line:#e3e6e1; --card:#fff; --hot:oklch(62% .2 150); --sel:#e9f7ed; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e110f; --fg:#e3e8e4; --muted:#8a948e; --line:#252b27; --card:#151a17; --hot:oklch(80% .18 150); --sel:#16281c; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--fg); font:17px/1.5 system-ui,-apple-system,sans-serif; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:start; padding:18vh 1rem 3rem; }
+  .box { width:100%; max-width:40rem; min-width:0; }
+  h1 { font-size:1rem; font-weight:600; letter-spacing:.02em; color:var(--muted); margin:0 0 .75rem .25rem; } h1 b { color:var(--hot); } h1 a { color:inherit; text-decoration:none; }
+  .field { background:var(--card); border:1px solid var(--line); border-radius:1rem; box-shadow:0 8px 30px rgba(0,0,0,.06); overflow:hidden; }
+  .row { padding:1.1rem 1.25rem; } .row + .row { border-top:1px solid var(--line); }
+  .k { font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; color:var(--hot); font-weight:700; margin-bottom:.25rem; }
+  .big { font-size:2.25rem; font-weight:600; line-height:1.15; letter-spacing:-.01em; }
+  .date { font-size:1.25rem; margin-top:.15rem; }
+  .muted { color:var(--muted); font-size:.95rem; }
+  .from { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.25rem 1rem; align-items:baseline; }
+  .err { color:#d9534f; }
+  .foot { display:flex; justify-content:space-between; gap:.5rem; color:var(--muted); font-size:.8rem; padding:.7rem .25rem; }
+  .foot a { color:inherit; }
+  input { width:100%; border:1px solid var(--line); border-radius:.6rem; outline:0; background:var(--bg); font:inherit; padding:.6rem .8rem; color:inherit; color-scheme:light dark; }
+  input:focus { border-color:var(--hot); }
+  .link { display:flex; gap:.5rem; }
+  .link input { font-family:ui-monospace,Menlo,monospace; font-size:.85rem; }
+  button { all:unset; cursor:pointer; font-size:.85rem; color:var(--muted); border:1px solid var(--line); border-radius:2rem; padding:.35rem .9rem; white-space:nowrap; text-align:center; }
+  button:hover { color:var(--hot); border-color:var(--hot); }
+  .said { border:0; border-radius:0; background:none; font-size:1.25rem; padding:1.1rem 1.25rem; } .field:focus-within { border-color:var(--hot); }
+  .said:focus { border:0; } input.said::placeholder { color:var(--muted); }
+  #make .row { border-top:1px solid var(--line); }
+  .zone label { display:flex; align-items:center; gap:.75rem; } .zone .k { margin:0; white-space:nowrap; } .zone input { padding:.35rem .6rem; font-size:.9rem; }
+  .try { margin-top:1.5rem; display:flex; flex-wrap:wrap; gap:.5rem; }
+  [hidden] { display:none !important; }
+  @media (max-width: 34rem) { body { padding-top:8vh; } .big { font-size:1.8rem; } .row { padding:1rem; } .foot { flex-direction:column; } }
+</style></head><body>
+<div class="box">
+  <h1><a href="/"><b>Ryan Bigg</b></a> · <span id="hello">what time is that for you?</span></h1>
+
+  <div class="field" id="show" hidden>
+    <div class="row">
+      <div class="k" id="yourZone">Your time</div>
+      <div class="big" id="localTime"></div>
+      <div class="date" id="localDate"></div>
+      <div class="muted" id="relative"></div>
+    </div>
+    <div class="row from">
+      <span><span class="k">Sent from</span> <span id="srcZone"></span></span>
+      <span class="muted" id="srcTime"></span>
+    </div>
+  </div>
+
+  <div class="field" id="oops" hidden>
+    <div class="row"><div class="err" id="oopsMsg"></div></div>
+  </div>
+
+  <div class="field" id="make" hidden>
+    <input id="said" class="said" autofocus autocomplete="off" spellcheck="false" placeholder="Tuesday 9:30am, next Monday 9am…" aria-label="When?">
+    <div class="row" id="heard" hidden>
+      <div class="k">That’s</div>
+      <div class="date" id="heardWhen"></div>
+      <div class="link" style="margin-top:.75rem"><input id="out" readonly aria-label="Shareable link"><button type="button" id="copy">Copy link</button></div>
+    </div>
+    <div class="row muted" id="huh" hidden></div>
+    <div class="row zone"><label><span class="k">In timezone</span><input id="inZone" list="zones" spellcheck="false" autocomplete="off"></label></div>
+    <datalist id="zones"></datalist>
+  </div>
+  <div class="try" id="try" hidden></div>
+
+  <div class="foot"><span id="footL"></span><a href="/time" id="footR">Make a link</a></div>
+</div>
+<script src="/js/chrono.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const DEFAULT_ZONE = 'Australia/Melbourne';
+const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+const validZone = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+const prettyZone = tz => tz.split('/').pop().replace(/_/g, ' ');
+
+// Offset (ms) of a timezone from UTC at a given instant.
+function zoneOffset(ms, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+}
+
+// Turn a wall-clock time in a timezone into a real instant.
+function wallToInstant(y, mo, d, h, mi, tz) {
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  let t = guess - zoneOffset(guess, tz);
+  const o2 = zoneOffset(t, tz);
+  if (guess - o2 !== t) t = guess - o2; // crossed a DST boundary
+  return new Date(t);
+}
+
+// Accepts ?t=2026-12-08T14:00 (or "2026-12-08 2:30pm") with &tz=Area/City.
+// An explicit offset or Z in t (e.g. 2026-12-08T14:00+11:00) wins over tz.
+function parse(params) {
+  const raw = (params.get('t') || params.get('time') || '').trim();
+  const tz = (params.get('tz') || params.get('zone') || DEFAULT_ZONE).trim();
+  if (!raw) return null;
+  if (!validZone(tz)) return { error: `I don't know the timezone "${tz}". Try something like Australia/Melbourne or America/New_York.` };
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ]+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
+  if (!m) return { error: `I couldn't read the time "${raw}". Use a format like 2026-12-08T14:00.` };
+  let [, y, mo, d, h = '0', mi = '0', ap, off] = m;
+  h = +h; mi = +mi;
+  if (ap) { if (h < 1 || h > 12) return { error: `"${raw}" isn't a real time.` }; h = h % 12 + (ap.toLowerCase() === 'pm' ? 12 : 0); }
+  if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31 || h > 23 || mi > 59) return { error: `"${raw}" isn't a real time.` };
+  let when;
+  if (off) {
+    const mins = off.toUpperCase() === 'Z' ? 0 : (off[0] === '-' ? -1 : 1) * (+off.slice(1, 3) * 60 + +off.slice(-2));
+    when = new Date(Date.UTC(+y, mo - 1, +d, h, mi) - mins * 60000);
+  } else {
+    when = wallToInstant(+y, +mo, +d, h, mi, tz);
+  }
+  return { when, tz: off ? null : tz, off };
+}
+
+function relative(when) {
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  const s = (when - Date.now()) / 1000, a = Math.abs(s);
+  const [n, u] = a < 60 ? [s, 'second'] : a < 3600 ? [s / 60, 'minute'] : a < 86400 ? [s / 3600, 'hour'] : a < 86400 * 45 ? [s / 86400, 'day'] : a < 86400 * 365 ? [s / 86400 / 30, 'month'] : [s / 86400 / 365, 'year'];
+  return rtf.format(Math.round(n), u);
+}
+
+function show({ when, tz, off }) {
+  $('show').hidden = false;
+  $('localTime').textContent = when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  $('localDate').textContent = when.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const zoneName = new Intl.DateTimeFormat(undefined, { timeZoneName: 'long' }).formatToParts(when).find(p => p.type === 'timeZoneName')?.value;
+  $('yourZone').textContent = `Your time · ${prettyZone(viewerZone)}`;
+  $('yourZone').title = zoneName || viewerZone;
+  const tick = () => { const r = relative(when); $('relative').textContent = (when < Date.now() ? 'That was ' : 'That’s ') + r + '.'; };
+  tick(); setInterval(tick, 30000);
+
+  const srcOpts = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
+  if (tz) {
+    $('srcZone').textContent = prettyZone(tz);
+    $('srcTime').textContent = when.toLocaleString(undefined, { ...srcOpts, timeZone: tz });
+    if (zoneOffset(when.getTime(), tz) === zoneOffset(when.getTime(), viewerZone)) $('relative').textContent += ' Same time as yours, as it happens.';
+  } else {
+    $('srcZone').textContent = off.toUpperCase() === 'Z' ? 'UTC' : `UTC${off}`;
+    $('srcTime').textContent = when.toLocaleString(undefined, { ...srcOpts, timeZone: 'UTC' });
+  }
+  document.title = `${$('localTime').textContent}, ${$('localDate').textContent} · Time`;
+  $('hello').textContent = 'here’s that time, where you are.';
+  $('footL').textContent = `Shown in ${viewerZone}, according to your browser.`;
+}
+
+// Wall-clock parts of an instant in a timezone.
+function wallOf(ms, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+    .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour, mi: +p.minute };
+}
+
+// Read phrases like "Tuesday 9:30am" or "next Monday, 9am" with chrono-node.
+// Returns { wall: {y,mo,d,h,mi}, ignored } in the chosen timezone, or { error }.
+function interpret(text, tz) {
+  const said = text.trim();
+  if (!said) return null;
+  // chrono works in the browser's local time, so hand it "now" as the chosen
+  // timezone's wall clock and read the answer back as wall-clock parts.
+  const w = wallOf(Date.now(), tz);
+  const ref = new Date(w.y, w.mo - 1, w.d, w.h, w.mi);
+  // Day/month first ("8/12" is 8 December), falling back to month/day ("Dec 25")
+  // when that understands more of the text.
+  const r = [chrono.en.GB, chrono.en.casual]
+    .map(parser => parser.parse(said, ref, { forwardDate: true })[0])
+    .filter(Boolean)
+    .sort((a, b) => b.text.length - a.text.length)[0];
+  if (!r) return { error: `I couldn’t find a time in “${said}”.` };
+  if (!r.start.isCertain('hour')) return { error: 'What time? Try adding something like “9:30am”.' };
+  const ignored = (said.slice(0, r.index) + ' ' + said.slice(r.index + r.text.length)).replace(/[\s,.]+/g, ' ').trim();
+  // "9am PST": chrono knows the real instant, so convert it into the chosen timezone.
+  // ("in 2 hours" also has a known offset, but only the fake one from ref, so skip those.)
+  const namedZone = r.start.isCertain('timezoneOffset') && !r.tags().has('result/relativeDate');
+  const wall = namedZone
+    ? wallOf(r.start.date().getTime(), tz)
+    : { y: r.start.get('year'), mo: r.start.get('month'), d: r.start.get('day'), h: r.start.get('hour'), mi: r.start.get('minute') };
+  return { wall, ignored };
+}
+
+function builder() {
+  $('make').hidden = false;
+  $('footR').hidden = true;
+  $('hello').textContent = 'make a link to share a time.';
+  $('footL').textContent = 'Whoever opens the link sees it in their own timezone.';
+  const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [];
+  $('zones').innerHTML = zones.map(z => `<option value="${z}">`).join('');
+  $('inZone').value = DEFAULT_ZONE;
+  const pad = n => String(n).padStart(2, '0');
+
+  const update = () => {
+    const tz = $('inZone').value.trim();
+    $('inZone').style.borderColor = validZone(tz) ? '' : '#d9534f';
+    $('heard').hidden = $('huh').hidden = true;
+    if (!validZone(tz)) { $('huh').hidden = false; $('huh').textContent = 'Pick a timezone like Australia/Melbourne.'; return; }
+    const r = interpret($('said').value, tz);
+    if (!r) return;
+    if (r.error) { $('huh').hidden = false; $('huh').textContent = r.error; return; }
+    const { y, mo, d, h, mi } = r.wall;
+    const when = wallToInstant(y, mo, d, h, mi, tz);
+    $('heardWhen').textContent = when.toLocaleString(undefined, { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+    $('out').value = `${location.origin}/time?t=${y}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}&tz=${encodeURIComponent(tz).replace(/%2F/g, '/')}`;
+    $('heard').hidden = false;
+    if (r.ignored) { $('huh').hidden = false; $('huh').textContent = `I ignored “${r.ignored}”.`; }
+  };
+  $('said').oninput = $('inZone').oninput = update;
+  $('said').onkeydown = e => { if (e.key === 'Enter') $('copy').click(); };
+
+  ['Tomorrow 10am', 'Next Monday, 9am', 'Friday 3:30pm', 'in 2 hours'].forEach(t => {
+    const b = document.createElement('button');
+    b.textContent = t;
+    b.onclick = () => { $('said').value = t; update(); $('said').focus(); };
+    $('try').append(b);
+  });
+  $('try').hidden = false;
+
+  $('copy').onclick = async () => {
+    if (!$('out').value || $('heard').hidden) return;
+    try { await navigator.clipboard.writeText($('out').value); } catch { $('out').select(); document.execCommand('copy'); }
+    $('copy').textContent = 'Copied!'; setTimeout(() => $('copy').textContent = 'Copy link', 1500);
+  };
+}
+
+const parsed = parse(new URLSearchParams(location.search));
+if (!parsed) builder();
+else if (parsed.error) { $('oops').hidden = false; $('oopsMsg').textContent = parsed.error; }
+else show(parsed);
+</script></body></html>
